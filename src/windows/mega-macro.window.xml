@@ -29,7 +29,7 @@
 			<OnEnter>MegaMacro_PopupButton_OnEnter(self);</OnEnter>
 			<OnLeave>MegaMacro_PopupButton_OnLeave(self);</OnLeave>
 		</Scripts>
-		<NormalTexture name="$parentIcon" nonBlocking="true">
+		<NormalTexture nonBlocking="true">
 			<Size x="36" y="36"/>
 			<Anchors>
 				<Anchor point="CENTER" x="0" y="-1"/>
@@ -368,7 +368,7 @@
 					<Anchor point="TOPLEFT" relativeTo="MegaMacro_Frame" relativePoint="TOPLEFT" x="64" y="-4"/>
 				</Anchors>
 				<Scripts>
-					<OnLoad>MegaMacro_MacroSearchBox_OnLoad(self);</OnLoad>
+					<OnLoad>MegaMacro_TitleSearchBox_OnLoad(self);</OnLoad>
 					<OnTextChanged>MegaMacro_MacroSearchBox_OnTextChanged(self);</OnTextChanged>
 					<OnEnterPressed>MegaMacro_MacroSearchBox_OnEnterPressed(self);</OnEnterPressed>
 					<OnEscapePressed>MegaMacro_MacroSearchBox_OnEscapePressed(self);</OnEscapePressed>
@@ -415,162 +415,134 @@
 			</Button>
 		</Frames>
 	</Frame>
-	<Frame name="MegaMacro_PopupFrame" toplevel="true" frameStrata="HIGH" parent="UIParent" movable="true" enableMouse="true" hidden="true">
-		<Scripts>
-			<OnShow>MegaMacro_PopupFrame_OnShow();</OnShow>
-			<OnHide>MegaMacro_PopupFrame_OnHide();</OnHide>
-			<OnUpdate>MegaMacro_PopupFrame_OnUpdate();</OnUpdate>
-		</Scripts>
-		<Size x="525" y="564"/>
-		<Anchors>
-			<Anchor point="TOPLEFT" relativeTo="MegaMacro_Frame" relativePoint="TOPRIGHT" x="0" y="20"/>
-		</Anchors>
+	<Frame name="MegaMacro_PopupFrame" inherits="ButtonFrameTemplate" toplevel="true" frameStrata="HIGH" parent="UIParent" enableMouse="true" hidden="true" clampedToScreen="true">
+		<Size x="525" y="524"/>
 		<Layers>
-			<Layer level="BACKGROUND">
-				<Texture parentKey="BG">
+			<Layer level="ARTWORK">
+				<!-- Same divider as the window's, cut to this width -->
+				<Texture name="MegaMacro_PopupDividerLeft" file="Interface\ClassTrainerFrame\UI-ClassTrainer-HorizontalBar">
+					<Size x="441" y="16"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" x="7" y="-7"/>
-						<Anchor point="BOTTOMRIGHT" x="-7" y="7"/>
+						<Anchor point="TOPLEFT" x="5" y="-70"/>
 					</Anchors>
-					<Color r="0" g="0" b="0" a=".80"/>
+					<TexCoords left="0" right="0.793" top="0" bottom="0.25"/>
+				</Texture>
+				<Texture file="Interface\ClassTrainerFrame\UI-ClassTrainer-HorizontalBar">
+					<Size x="75" y="16"/>
+					<Anchors>
+						<Anchor point="LEFT" relativeTo="MegaMacro_PopupDividerLeft" relativePoint="RIGHT" x="0" y="0"/>
+					</Anchors>
+					<TexCoords left="0" right="0.29296875" top="0.25" bottom="0.5"/>
 				</Texture>
 			</Layer>
 		</Layers>
 		<Frames>
-			<Frame parentKey="BorderBox" inherits="SelectionFrameTemplate" frameLevel="50" hidden="false">
-				<KeyValues>
-					<KeyValue key="OnOkay" value="MegaMacro_EditOkButton_OnClick_Wrapper" type="global"/>
-					<KeyValue key="OnCancel" value="MegaMacro_EditCancelButton_OnClick_Wrapper" type="global"/>
-				</KeyValues>
+			<EditBox name="MegaMacro_IconSearchBox" inherits="SearchBoxTemplate" letters="100">
+				<Size x="220" y="16"/>
 				<Anchors>
-					<Anchor point="TOPLEFT"/>
-					<Anchor point="BOTTOMRIGHT"/>
-				</Anchors>
-				<Layers>
-					<Layer level="BORDER">
-						<FontString name="MegaMacro_DisplayNameLabel" inherits="GameFontHighlight" text="Display Name">
-							<Anchors>
-								<Anchor point="TOPLEFT" relativeTo="MegaMacro_PopupFrame" x="30" y="-29"/>
-							</Anchors>
-						</FontString>
-						<FontString name="MegaMacro_FallbackTextureLabel" inherits="GameFontHighlight" text="Is Fallback?">
-							<Anchors>
-								<Anchor point="BOTTOMLEFT" relativeTo="MegaMacro_PopupFrame" x="30" y="474"/>
-							</Anchors>
-						</FontString>
-						<FontString name="MegaMacro_FallbackTextureDescription" inherits="GameFontHighlightSmall" text="when no spell/item is shown, the icon below will be used.">
-							<Anchors>
-								<Anchor point="BOTTOMRIGHT" relativeTo="MegaMacro_PopupFrame" x="-30" y="475"/>
-							</Anchors>
-						</FontString>
-						<FontString name="MegaMacro_IconSearchPlaceholder" inherits="ChatFontNormal" text="search">
-							<Anchors>
-								<Anchor point="BOTTOMLEFT" relativeTo="MegaMacro_PopupFrame" x="31" y="448"/>
-							</Anchors>
-						</FontString>
-					</Layer>
-				</Layers>
-				<Frames>
-					<EditBox name="MegaMacro_PopupEditBox" letters="100" historyLines="0">
-						<Size x="313" y="22"/>
-						<Anchors>
-							<Anchor point="TOPLEFT" x="161" y="-22"/>
-						</Anchors>
-						<Layers>
-							<Layer level="BACKGROUND">
-								<Texture name="MegaMacro_PopupNameLeft" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-									<Size x="12" y="29"/>
-									<Anchors>
-										<Anchor point="TOPLEFT" x="-11" y="0"/>
-									</Anchors>
-									<TexCoords left="0" right="0.09375" top="0" bottom="1.0"/>
-								</Texture>
-								<Texture name="MegaMacro_PopupNameMiddle" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-									<Size x="306" y="29"/>
-									<Anchors>
-										<Anchor point="LEFT" relativeTo="MegaMacro_PopupNameLeft" relativePoint="RIGHT"/>
-									</Anchors>
-									<TexCoords left="0.09375" right="0.90625" top="0" bottom="1.0"/>
-								</Texture>
-								<Texture name="MegaMacro_PopupNameRight" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-									<Size x="12" y="29"/>
-									<Anchors>
-										<Anchor point="LEFT" relativeTo="MegaMacro_PopupNameMiddle" relativePoint="RIGHT"/>
-									</Anchors>
-									<TexCoords left="0.90625" right="1.0" top="0" bottom="1.0"/>
-								</Texture>
-							</Layer>
-						</Layers>
-						<Scripts>
-							<OnEscapePressed>MegaMacro_EditCancelButton_OnClick();</OnEscapePressed>
-							<OnEnterPressed>
-								if MegaMacro_PopupFrame.BorderBox.OkayButton:IsEnabled() then
-									MegaMacro_EditOkButton_OnClick();
-								end
-							</OnEnterPressed>
-						</Scripts>
-						<FontString inherits="ChatFontNormal"/>
-					</EditBox>
-				</Frames>
-			</Frame>
-			<CheckButton name="MegaMacro_FallbackTextureCheckBox" inherits="ChatConfigCheckButtonTemplate">
-				<Anchors>
-					<Anchor point="BOTTOMLEFT" relativeTo="MegaMacro_PopupFrame" x="150" y="468"/>
+					<Anchor point="TOPLEFT" x="16" y="-4"/>
 				</Anchors>
 				<Scripts>
-					<OnClick>MegaMacro_FallbackTextureCheckBox_OnClick();</OnClick>
+					<OnLoad>
+						MegaMacro_TitleSearchBox_OnLoad(self);
+						self.Instructions:SetText("Search icons");
+					</OnLoad>
+					<OnTextChanged>MegaMacro_IconSearchBox_TextChanged(self);</OnTextChanged>
 				</Scripts>
-			</CheckButton>
-			<EditBox name="MegaMacro_IconSearchBox" letters="100" historyLines="0">
-				<Size x="182" y="22"/>
+			</EditBox>
+			<!-- Lined up with the first column of icons, framed like them -->
+			<Frame name="MegaMacro_PopupSelectedIcon">
+				<Size x="36" y="36"/>
 				<Anchors>
-					<Anchor point="BOTTOMLEFT" relativeTo="MegaMacro_PopupFrame" x="31" y="444" />
+					<Anchor point="TOPLEFT" relativeTo="MegaMacro_PopupFrame" x="26" y="-30"/>
 				</Anchors>
 				<Layers>
 					<Layer level="BACKGROUND">
-						<Texture name="MegaMacro_IconSearchLeft" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-							<Size x="12" y="29"/>
+						<Texture file="Interface\Buttons\UI-EmptySlot-Disabled">
+							<Size x="45" y="45"/>
 							<Anchors>
-								<Anchor point="TOPLEFT" x="-11" y="0"/>
+								<Anchor point="CENTER" x="0" y="-1"/>
 							</Anchors>
-							<TexCoords left="0" right="0.09375" top="0" bottom="1.0"/>
-						</Texture>
-						<Texture name="MegaMacro_IconSearchMiddle" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-							<Size x="175" y="29"/>
-							<Anchors>
-								<Anchor point="LEFT" relativeTo="MegaMacro_IconSearchLeft" relativePoint="RIGHT"/>
-							</Anchors>
-							<TexCoords left="0.09375" right="0.90625" top="0" bottom="1.0"/>
-						</Texture>
-						<Texture name="MegaMacro_IconSearchRight" file="Interface\ClassTrainerFrame\UI-ClassTrainer-FilterBorder">
-							<Size x="12" y="29"/>
-							<Anchors>
-								<Anchor point="LEFT" relativeTo="MegaMacro_IconSearchMiddle" relativePoint="RIGHT"/>
-							</Anchors>
-							<TexCoords left="0.90625" right="1.0" top="0" bottom="1.0"/>
+							<TexCoords left="0.140625" right="0.84375" top="0.140625" bottom="0.84375"/>
 						</Texture>
 					</Layer>
+					<Layer level="ARTWORK">
+						<Texture parentKey="Icon">
+							<Size x="36" y="36"/>
+							<Anchors>
+								<Anchor point="CENTER" x="0" y="-1"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+					<Layer level="OVERLAY">
+						<FontString inherits="GameFontHighlight" text="Display Name">
+							<Anchors>
+								<Anchor point="TOPLEFT" relativePoint="TOPRIGHT" x="14" y="-1"/>
+							</Anchors>
+						</FontString>
+					</Layer>
 				</Layers>
+			</Frame>
+			<!-- Under its label, beside the icon -->
+			<EditBox name="MegaMacro_PopupEditBox" inherits="InputBoxInstructionsTemplate" letters="100" historyLines="0">
+				<Size x="260" y="20"/>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT" relativeTo="MegaMacro_PopupSelectedIcon" relativePoint="BOTTOMRIGHT" x="19" y="0"/>
+				</Anchors>
 				<Scripts>
-					<OnEscapePressed function="EditBox_ClearFocus"/>
-					<OnTextChanged>MegaMacro_IconSearchBox_TextChanged();</OnTextChanged>
+					<OnLoad>
+						self.Instructions:SetText("Optional");
+						self.Instructions:ClearAllPoints();
+						self.Instructions:SetPoint("LEFT", 1, 0);
+						self.Instructions:SetPoint("RIGHT");
+					</OnLoad>
+					<OnEscapePressed>MegaMacro_EditCancelButton_OnClick();</OnEscapePressed>
+					<OnEnterPressed>
+						if MegaMacro_PopupFrame.OkayButton:IsEnabled() then
+							MegaMacro_EditOkButton_OnClick();
+						end
+					</OnEnterPressed>
 				</Scripts>
 				<FontString inherits="ChatFontNormal"/>
 			</EditBox>
 			<ScrollFrame name="MegaMacro_PopupScrollFrame" inherits="UIPanelScrollFrameTemplate">
-				<Size x="485" y="389"/>
+				<Size x="470"/>
 				<Anchors>
-					<Anchor point="BOTTOMRIGHT" relativeTo="MegaMacro_PopupFrame" x="-36" y="48"/>
+					<Anchor point="TOPRIGHT" x="-36" y="-90"/>
 				</Anchors>
 				<Scripts>
-					<OnVerticalScroll>FauxScrollFrame_OnVerticalScroll(self, offset, MegaMacro_IconRowHeight, MegaMacro_PopupFrame_OnUpdate);</OnVerticalScroll>
+					<OnVerticalScroll>MegaMacro_PopupScrollFrame_OnVerticalScroll(self, offset);</OnVerticalScroll>
 				</Scripts>
 				<ScrollChild>
 					<Frame name="$parentScrollChildFrame">
-						<Size x="485" y="389"/>
+						<Size x="470" y="1"/>
 					</Frame>
 				</ScrollChild>
 			</ScrollFrame>
+			<Button parentKey="CancelButton" inherits="UIPanelButtonTemplate" text="CANCEL">
+				<Size x="80" y="22"/>
+				<Anchors>
+					<Anchor point="BOTTOMRIGHT" x="-5" y="4"/>
+				</Anchors>
+				<Scripts>
+					<OnClick>MegaMacro_EditCancelButton_OnClick();</OnClick>
+				</Scripts>
+			</Button>
+			<Button parentKey="OkayButton" inherits="UIPanelButtonTemplate" text="OKAY">
+				<Size x="80" y="22"/>
+				<Anchors>
+					<Anchor point="RIGHT" relativeKey="$parent.CancelButton" relativePoint="LEFT" x="-2" y="0"/>
+				</Anchors>
+				<Scripts>
+					<OnClick>MegaMacro_EditOkButton_OnClick();</OnClick>
+				</Scripts>
+			</Button>
 		</Frames>
+		<Scripts>
+			<OnLoad>MegaMacro_PopupFrame_OnLoad(self);</OnLoad>
+			<OnShow>MegaMacro_PopupFrame_OnShow();</OnShow>
+			<OnHide>MegaMacro_PopupFrame_OnHide();</OnHide>
+			<OnUpdate>MegaMacro_PopupFrame_OnUpdate();</OnUpdate>
+		</Scripts>
 	</Frame>
 </Ui>

@@ -15,17 +15,15 @@ local SelectedScope = MegaMacroScopes.Global
 local MacroItems = {}
 local SelectedMacro = nil
 local PopupMode = nil
-local IconListInitialized = false
 local SelectedIcon = nil
 local SelectedTabIndex = 1
 local CreatedSlotCount = 0
 
--- Blizzard's macro window has globals with the game's own names for these. Setting those from here
--- taints that window, and then it can't save a macro in combat, so ours have their own names.
 local IconsPerRow = 10
 local IconRows = 9
-local IconsShown = IconsPerRow * IconRows
-MegaMacro_IconRowHeight = 36
+local IconRowHeight = 44
+local IconButtons = {}
+local IconResultCount = 0
 MegaMacroWindowTogglingMode = false
 
 local function GetScopeFromTabIndex(tabIndex)
@@ -63,33 +61,13 @@ local function CreateMacroSlotFrames(count)
 	end
 end
 
--- BuildIconArray no longer exists in the game's UI code
 local function CreateIconButtons()
-	local firstInRow
-	local previous
-
-	for i=1, IconsShown do
-		local button = CreateFrame("CheckButton", "MegaMacro_PopupButton"..i, MegaMacro_PopupFrame, "MegaMacro_PopupButtonTemplate")
-		button:SetID(i)
-
-		if i == 1 then
-			button:SetPoint("TOPLEFT", 26, -125)
-			firstInRow = button
-		elseif i % IconsPerRow == 1 then
-			button:SetPoint("TOPLEFT", firstInRow, "BOTTOMLEFT", 0, -8)
-			firstInRow = button
-		else
-			button:SetPoint("LEFT", previous, "RIGHT", 10, 0)
-		end
-
-		previous = button
-	end
-end
-
-local function InitializeIconListPanel()
-	if not IconListInitialized then
-		CreateIconButtons()
-		IconListInitialized = true
+	for i = 1, IconsPerRow * IconRows do
+		local button = CreateFrame("CheckButton", nil, MegaMacro_PopupFrame, "MegaMacro_PopupButtonTemplate")
+		local column = (i - 1) % IconsPerRow
+		local row = math.floor((i - 1) / IconsPerRow)
+		button:SetPoint("TOPLEFT", MegaMacro_PopupScrollFrame, "TOPLEFT", 7 + column * 46, -row * IconRowHeight)
+		IconButtons[i] = button
 	end
 end
 
@@ -282,8 +260,7 @@ local function RefreshSelectedMacroIcon()
 			local data = MegaMacroIconEvaluator.GetCachedData(SelectedMacro.Id)
 			displayedTexture = data and data.Icon or MegaMacroTexture
 		else
-			local isStaticTextureFallback = MegaMacro_FallbackTextureCheckBox:GetChecked()
-			displayedTexture = select(4, MegaMacroIconEvaluator.ComputeMacroIcon(SelectedMacro, SelectedIcon, isStaticTextureFallback))
+			displayedTexture = select(4, MegaMacroIconEvaluator.ComputeMacroIcon(SelectedMacro, SelectedIcon, false))
 		end
 	end
 
@@ -293,18 +270,10 @@ end
 local function SelectIcon(texture)
 	SelectedIcon = texture or MegaMacroTexture
 	RefreshSelectedMacroIcon()
+	MegaMacro_PopupSelectedIcon.Icon:SetTexture(SelectedIcon)
 
-	local i = 1
-	while true do
-		local iconButton = _G["MegaMacro_PopupButton"..i]
-		local iconButtonIcon = _G["MegaMacro_PopupButton"..i.."Icon"]
-
-		if not iconButton then
-			break
-		end
-
-		iconButton:SetChecked(SelectedIcon == iconButtonIcon:GetTexture())
-		i = i + 1
+	for _, button in ipairs(IconButtons) do
+		button:SetChecked(SelectedIcon == button.IconTexture)
 	end
 end
 
@@ -503,6 +472,14 @@ local function IsBlockedByCombat()
 	return false
 end
 
+local function OpenIconPicker(mode, title, displayName)
+	PopupMode = mode
+	MegaMacro_PopupEditBox:SetText(displayName)
+	MegaMacro_IconSearchBox:SetText("")
+	MegaMacro_PopupFrame:SetTitle(title)
+	MegaMacro_PopupFrame:Show()
+end
+
 local function NewMacro()
 	SelectMacro(nil)
 
@@ -512,11 +489,7 @@ local function NewMacro()
 		button:SetChecked(true)
 	end
 
-	PopupMode = PopupModes.New
-	MegaMacro_PopupEditBox:SetText("")
-	MegaMacro_FallbackTextureCheckBox:SetChecked(true)
-	MegaMacro_IconSearchBox:SetText("")
-	MegaMacro_PopupFrame:Show()
+	OpenIconPicker(PopupModes.New, "New Macro", "")
 end
 
 local function DeleteMegaMacro()
@@ -697,14 +670,6 @@ local function HandleReceiveDrag(targetScope)
 	return type ~= nil
 end
 
-local function UpdateSearchPlaceholder()
-	if MegaMacro_IconSearchBox:GetText() == "" then
-		MegaMacro_IconSearchPlaceholder:SetAlpha(0.4)
-	else
-		MegaMacro_IconSearchPlaceholder:SetAlpha(0.0)
-	end
-end
-
 StaticPopupDialogs["CONFIRM_DELETE_SELECTED_MEGA_MACRO"] = {
 	text = CONFIRM_DELETE_MACRO,
 	button1 = OKAY,
@@ -839,9 +804,6 @@ end
 function MegaMacro_Window_OnShow()
 	IsOpen = true
 	InitializeTabs()
-	InitializeIconListPanel()
-	UpdateSearchPlaceholder()
-	MegaMacro_FallbackTextureDescription:SetAlpha(0.6)
 end
 
 function MegaMacro_Window_OnHide()
@@ -854,11 +816,40 @@ function MegaMacro_Window_OnHide()
 	MegaMacroIconNavigator.Release()
 end
 
+local function PositionIconPicker()
+	local picker = MegaMacro_PopupFrame
+	local main = MegaMacro_Frame
+	local mainScale = main:GetEffectiveScale()
+	local screenScale = UIParent:GetEffectiveScale()
+	local left, right = main:GetLeft(), main:GetRight()
+	if not left or not right then
+		return
+	end
+
+	local gap = 6
+	local leftSpace = left * mainScale
+	local rightSpace = UIParent:GetWidth() * screenScale - right * mainScale
+	local requiredSpace = (picker:GetWidth() + gap) * picker:GetEffectiveScale()
+	local dockLeft = rightSpace < requiredSpace and leftSpace > rightSpace
+	local pickerSide, mainSide = "LEFT", "RIGHT"
+	if dockLeft then
+		pickerSide, mainSide = "RIGHT", "LEFT"
+		gap = -gap
+	end
+
+	picker:ClearAllPoints()
+	picker:SetPoint("TOP" .. pickerSide, main, "TOP" .. mainSide, gap, 0)
+end
+
 function MegaMacro_Window_OnDragStop()
 	local _, _, relativePoint, xOfs, yOfs = MegaMacro_Frame:GetPoint()
 	MegaMacroGlobalData.WindowInfo.RelativePoint = relativePoint
 	MegaMacroGlobalData.WindowInfo.X = xOfs
 	MegaMacroGlobalData.WindowInfo.Y = yOfs
+
+	if MegaMacro_PopupFrame:IsShown() then
+		PositionIconPicker()
+	end
 end
 
 function MegaMacro_FrameTab_OnClick(self)
@@ -887,8 +878,8 @@ function MegaMacro_FrameTab_OnClick(self)
 	end
 end
 
--- Fit the border art inside the title bar
-function MegaMacro_MacroSearchBox_OnLoad(self)
+-- Short enough to fit inside the title bar
+function MegaMacro_TitleSearchBox_OnLoad(self)
 	SearchBoxTemplate_OnLoad(self)
 	self.Left:SetHeight(16)
 	self.Middle:SetHeight(16)
@@ -1088,12 +1079,7 @@ end
 
 function MegaMacro_EditButton_OnClick()
 	if SelectedMacro ~= nil then
-		MegaMacro_PopupEditBox:SetText(SelectedMacro.DisplayName)
-		MegaMacro_FallbackTextureCheckBox:SetChecked(SelectedMacro.IsStaticTextureFallback)
-		MegaMacro_IconSearchBox:SetText("")
-		MegaMacro_DisplayNameLabel:SetText("(#"..SelectedMacro.Id .. ") Display Name")
-		MegaMacro_PopupFrame:Show()
-		PopupMode = PopupModes.Edit
+		OpenIconPicker(PopupModes.Edit, "Edit Macro", SelectedMacro.DisplayName)
 	end
 end
 
@@ -1108,11 +1094,11 @@ function MegaMacro_BlizMacro_Toggle()
 		MegaMacroCodeMaxLength)
 end
 
-
-
 function MegaMacro_EditOkButton_OnClick()
 	local enteredText = MegaMacro_PopupEditBox:GetText()
-	local isStaticTextureFallback = MegaMacro_FallbackTextureCheckBox:GetChecked()
+	-- A chosen icon is always shown. The game's icons can't change in combat, so one that only
+	-- shows when nothing else does isn't reliable.
+	local isStaticTextureFallback = false
 
 	if PopupMode == PopupModes.Edit and SelectedMacro ~= nil then
 		local selectedMacro = SelectedMacro
@@ -1138,10 +1124,6 @@ function MegaMacro_EditOkButton_OnClick()
 	MegaMacro_PopupFrame:Hide()
 end
 
-function MegaMacro_EditOkButton_OnClick_Wrapper()
-	MegaMacro_EditOkButton_OnClick()
-end
-
 function MegaMacro_EditCancelButton_OnClick()
 	if SelectedMacro then
 		SelectIcon(SelectedMacro.StaticTexture)
@@ -1152,60 +1134,79 @@ function MegaMacro_EditCancelButton_OnClick()
 	MegaMacro_PopupFrame:Hide()
 end
 
-function MegaMacro_EditCancelButton_OnClick_Wrapper()
-	MegaMacro_EditCancelButton_OnClick()
+local function UpdateVisibleIcons()
+	-- Slot 1 is always the automatic icon. The rest are navigator results.
+	local firstIndex = FauxScrollFrame_GetOffset(MegaMacro_PopupScrollFrame) * IconsPerRow
+	for i, button in ipairs(IconButtons) do
+		local index = firstIndex + i
+		local icon, spellId
+		if index == 1 then
+			icon = MegaMacroTexture
+		else
+			icon, spellId = MegaMacroIconNavigator.GetResult(index - 1)
+		end
+
+		button:GetNormalTexture():SetTexture(icon)
+		button.IconTexture = icon
+		button.SpellId = spellId
+		button:SetChecked(icon ~= nil and SelectedIcon == icon)
+		button:SetShown(icon ~= nil)
+	end
+end
+
+local function UpdateIconResults(resultCount)
+	IconResultCount = resultCount
+	local rows = math.ceil((resultCount + 1) / IconsPerRow)
+	FauxScrollFrame_Update(MegaMacro_PopupScrollFrame, rows, IconRows, IconRowHeight)
+	UpdateVisibleIcons()
+end
+
+local function SearchIcons()
+	MegaMacroIconNavigator.SetSearch(MegaMacro_IconSearchBox:GetText())
+	MegaMacro_PopupScrollFrame:SetVerticalScroll(0)
+	UpdateIconResults(MegaMacroIconNavigator.GetResultCount())
+end
+
+function MegaMacro_PopupFrame_OnLoad(self)
+	FrameTemplate_SetAtticHeight(self, 78)
+	ButtonFrameTemplate_HidePortrait(self)
+	self:SetTitleOffsets(250, -36)
+	self:GetTitleText():SetJustifyH("RIGHT")
+	MegaMacro_IconSearchBox:SetFrameLevel(self.TitleContainer:GetFrameLevel() + 1)
+	self.CloseButton:SetScript("OnClick", MegaMacro_EditCancelButton_OnClick)
+
+	MegaMacro_PopupScrollFrame:SetHeight(IconRows * IconRowHeight)
+	MegaMacro_PopupScrollFrame.ScrollBar.scrollStep = IconRowHeight
 end
 
 function MegaMacro_PopupFrame_OnShow()
-	MegaMacroIconNavigator.SetSearch(MegaMacro_IconSearchBox:GetText())
+	PositionIconPicker()
+	if #IconButtons == 0 then
+		CreateIconButtons()
+	end
+	SearchIcons()
 end
 
 function MegaMacro_PopupFrame_OnHide()
+	MegaMacro_IconSearchBox:ClearFocus()
+	MegaMacro_PopupEditBox:ClearFocus()
 	MegaMacroIconNavigator.EndSearch()
 end
 
 function MegaMacro_PopupFrame_OnUpdate()
 	MegaMacroIconNavigator.OnUpdate()
-
-	-- The first slot is always "no icon", followed by the results
-	local numMacroIcons = MegaMacroIconNavigator.GetResultCount() + 1;
-	local macroPopupIcon, macroPopupButton;
-	local macroPopupOffset = FauxScrollFrame_GetOffset(MegaMacro_PopupScrollFrame);
-	local index;
-
-	-- Icon list
-	for i=1, IconsShown do
-		macroPopupButton = _G["MegaMacro_PopupButton"..i];
-		macroPopupIcon = _G["MegaMacro_PopupButton"..i.."Icon"];
-		index = (macroPopupOffset * IconsPerRow) + i;
-		local icon, spellId
-
-		if index == 1 then
-			icon = MegaMacroTexture
-		elseif index <= numMacroIcons then
-			icon, spellId = MegaMacroIconNavigator.GetResult(index - 1)
-		end
-
-		if icon then
-			macroPopupIcon:SetTexture(icon);
-			macroPopupButton.SpellId = spellId
-			macroPopupButton:Show();
-		else
-			macroPopupIcon:SetTexture("");
-			macroPopupButton.SpellId = nil
-			macroPopupButton:Hide();
-		end
-
-		macroPopupButton:SetChecked(icon and SelectedIcon == icon)
+	local resultCount = MegaMacroIconNavigator.GetResultCount()
+	if resultCount ~= IconResultCount then
+		UpdateIconResults(resultCount)
 	end
+end
 
-	-- Scrollbar stuff
-	FauxScrollFrame_Update(MegaMacro_PopupScrollFrame, ceil(numMacroIcons / IconsPerRow) + 1, IconRows, MegaMacro_IconRowHeight );
+function MegaMacro_PopupScrollFrame_OnVerticalScroll(self, offset)
+	FauxScrollFrame_OnVerticalScroll(self, offset, IconRowHeight, UpdateVisibleIcons)
 end
 
 function MegaMacro_PopupButton_OnClick(self)
-	local buttonIcon = _G[self:GetName().."Icon"]
-	SelectIcon(buttonIcon:GetTexture())
+	SelectIcon(self.IconTexture)
 end
 
 function MegaMacro_PopupButton_OnEnter(self)
@@ -1238,17 +1239,16 @@ function MegaMacro_ToggleWindowModeButton_OnClick()
 	HideUIPanel(MegaMacro_Frame)
 	MegaMacroWindow.Show()
 	MegaMacroWindowTogglingMode = false
+	if MegaMacro_PopupFrame:IsShown() then
+		PositionIconPicker()
+	end
 end
 
-function MegaMacro_FallbackTextureCheckBox_OnClick()
-	RefreshSelectedMacroIcon()
-end
-
-function MegaMacro_IconSearchBox_TextChanged()
-	UpdateSearchPlaceholder()
+function MegaMacro_IconSearchBox_TextChanged(self)
+	SearchBoxTemplate_OnTextChanged(self)
 
 	if MegaMacro_PopupFrame:IsShown() then
-		MegaMacroIconNavigator.SetSearch(MegaMacro_IconSearchBox:GetText())
+		SearchIcons()
 	end
 end
 
