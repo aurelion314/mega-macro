@@ -11,15 +11,12 @@
 ## SavedVariables: MegaMacroConfig, MegaMacroGlobalData
 ## SavedVariablesPerCharacter: MegaMacroCharacterData
 
-libs/LibStub/LibStub.lua
-libs/AceSerializer-3.0/AceSerializer-3.0.lua
-libs/LibDeflate/LibDeflate.lua
-
 src/constants.lua
 src/config.lua
 src/tooltip-functions.lua
 src/mega-macro.lua
 src/mega-macro-icon-navigator.lua
+src/legacy-codes.lua
 src/backups.lua
 
 src/engine/mega-macro-action-bar-engine.lua

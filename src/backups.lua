@@ -3,10 +3,8 @@
 -- Single-macro codes are no longer made, but early ones can still be imported.
 MegaMacroBackups = {}
 
-local LibDeflate = LibStub("LibDeflate")
-local AceSerializer = LibStub("AceSerializer-3.0")
-
-local CodePrefix = "MM1:"
+local CodePrefix = "MM2:"
+local LegacyCodePrefix = "MM1:"
 local DataVersion = 1
 local Day = 24 * 60 * 60
 -- Automatic backups thin out with age: the newest of each day for a week, of each week for a
@@ -234,8 +232,14 @@ local function GetFingerprint(snapshot)
 end
 
 local function Encode(payload)
-    local serialized = AceSerializer:Serialize(payload)
-    return CodePrefix .. LibDeflate:EncodeForPrint(LibDeflate:CompressDeflate(serialized))
+    local serialized = C_EncodingUtil.SerializeCBOR(payload)
+    local compressed = C_EncodingUtil.CompressString(serialized, Enum.CompressionMethod.Deflate, Enum.CompressionLevel.OptimizeForSize)
+    return CodePrefix .. C_EncodingUtil.EncodeBase64(compressed)
+end
+
+local function ReadCode(text)
+    local compressed = C_EncodingUtil.DecodeBase64(text)
+    return C_EncodingUtil.DeserializeCBOR(C_EncodingUtil.DecompressString(compressed, Enum.CompressionMethod.Deflate))
 end
 
 -- Returns the code's contents, or nothing if it isn't a code this version can read
@@ -246,21 +250,18 @@ local function Decode(code)
 
     -- Pasting can add spaces or line breaks, which the code never has
     code = string.gsub(code, "%s", "")
+    local prefix = string.sub(code, 1, #CodePrefix)
+    local text = string.sub(code, #CodePrefix + 1)
+    local payload
 
-    if string.sub(code, 1, #CodePrefix) ~= CodePrefix then
-        return nil
+    if prefix == CodePrefix then
+        local isRead, result = pcall(ReadCode, text)
+        payload = isRead and result or nil
+    elseif prefix == LegacyCodePrefix then
+        payload = MegaMacroLegacyCodes.Read(text)
     end
 
-    local compressed = LibDeflate:DecodeForPrint(string.sub(code, #CodePrefix + 1))
-    local serialized = compressed and LibDeflate:DecompressDeflate(compressed)
-
-    if not serialized then
-        return nil
-    end
-
-    local isValid, payload = AceSerializer:Deserialize(serialized)
-
-    if not isValid or type(payload) ~= "table" or type(payload.Version) ~= "number" or payload.Version > DataVersion then
+    if type(payload) ~= "table" or type(payload.Version) ~= "number" or payload.Version > DataVersion then
         return nil
     end
 

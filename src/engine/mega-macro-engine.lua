@@ -1,4 +1,5 @@
 MegaMacroEngine = {}
+-- Old versions bound long macros to a button with this name. A game macro still calling one lost its text.
 local ClickyFrameName = "MegaMacroClicky"
 local MacroIndexCache = {} -- caches native macro indexes - these change based on macro name so they are not the id we'll use in the addon
 local IsMacroIndexCacheStale = true -- starts stale so it can be read before setup, which waits out combat after a reload
@@ -66,7 +67,7 @@ end
 local function GenerateNativeMacroCode(macro)
     -- Check if there is #showtooltip already. If not, add it to the start.
     local code = macro.Code
-    if #code <= MegaMacroCodeMaxLengthForNative - 14 then
+    if #code <= MegaMacroCodeMaxLength - 14 then
         if not string.find(code, "#showtooltip") then
             code = "#showtooltip\n" .. code
         end
@@ -99,14 +100,7 @@ local function BindMacro(macro, macroIndex)
     if macroIndex then
         local iconTexture = getTexture(macro, macroIndex)
         local name = FormatMacroDisplayName(macro.DisplayName)
-        local body
-
-        if #macro.Code <= MegaMacroCodeMaxLengthForNative then
-            body = GenerateNativeMacroCode(macro)
-        else
-            MegaMacroEngine.GetOrCreateClicky(macro.Id):SetAttribute("macrotext", macro.Code)
-            body = MegaMacroEngine.GetMacroStubCode(macro.Id)
-        end
+        local body = GenerateNativeMacroCode(macro)
 
         -- Setup binds every macro after each loading screen. Each edit makes the game refresh action
         -- bars and tell other addons, so a game macro that already matches is left as it is.
@@ -192,19 +186,6 @@ local function MergeCharacterSpecializationMacros()
 end
 
 
-function MegaMacroEngine.GetMacroStubCode(macroId)
-    -- Fix a bug that causes click events not to register only when CVar ActionButtonUseKeyDown is set to 1. 
-    local keyDownOrUp = GetCVar("ActionButtonUseKeyDown")
-    local primaryMacroButtonClickValue = keyDownOrUp == "1" and " LeftButton" or ""
-    return
-        GenerateIdPrefix(macroId).."\n"..
-        "/click [btn:1] "..ClickyFrameName..macroId..primaryMacroButtonClickValue.." "..keyDownOrUp.."\n"..
-        "/click [btn:2] "..ClickyFrameName..macroId.." RightButton "..keyDownOrUp.."\n"..
-        "/click [btn:3] "..ClickyFrameName..macroId.." MiddleButton "..keyDownOrUp.."\n"..
-        "/click [btn:4] "..ClickyFrameName..macroId.." Button4 "..keyDownOrUp.."\n"..
-        "/click [btn:5] "..ClickyFrameName..macroId.." Button5 "..keyDownOrUp.."\n"
-end
-
 function MegaMacroEngine.FindAvailableGlobalMacro()
     if not InCombatLockdown() then
         local globalCount, characterCount = GetNumMacros()
@@ -251,25 +232,11 @@ function MegaMacroEngine.FindAvailableCharacterMacro()
     end
 end
 
-function MegaMacroEngine.GetOrCreateClicky(macroId)
-    local name = ClickyFrameName..macroId
-    local clicky = _G[name]
-
-    if not clicky then
-        clicky = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
-        clicky:SetAttribute("type", "macro")
-        clicky:SetAttribute("macrotext", "")
-    end
-
-    return clicky
-end
-
 local function UnbindMacro(macro)
     if Initialized then
         local macroIndex = GetMacroIndexCache()[macro.Id]
 
         if macroIndex then
-            MegaMacroEngine.GetOrCreateClicky(macro.Id):SetAttribute("macrotext", "")
             EditMacro(macroIndex, " ", nil, GenerateIdPrefix(macro.Id), true, macroIndex > MacroLimits.MaxGlobalMacros)
             InitializeMacroIndexCache()
         end
@@ -909,7 +876,6 @@ function MegaMacroEngine.OnMacroDeleted(macro)
 
     if Initialized and macro.Id > MacroIndexOffsets.Inactive and macroIndex and not InCombatLockdown()
         and not IsOnActionBar(macroIndex) then
-        MegaMacroEngine.GetOrCreateClicky(macro.Id):SetAttribute("macrotext", "")
         DeleteMacro(macroIndex)
         InitializeMacroIndexCache()
         return
@@ -1029,11 +995,7 @@ function MegaMacroEngine.Uninstall()
         
         if macroId then
             local cleanCode = RemoveIdFromMacroCode(code)
-            --If it is stubcode, replace with what we can.
             local macro = MegaMacro.GetById(macroId)
-            if macro and #macro.Code > MegaMacroCodeMaxLengthForNative then
-                cleanCode = macro.Code
-            end
 
             local iconTexture = getTexture(macro, i)
             EditMacro(i, macroName, iconTexture, cleanCode, true, i > MacroLimits.MaxGlobalMacros)

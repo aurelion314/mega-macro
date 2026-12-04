@@ -36,7 +36,7 @@ end
 
 -- Colour of one character, taking the length limit and fading into account
 local function ColourAt(parsingContext, index, colour)
-    if index > MegaMacroCodeMaxLengthForNative then
+    if index > MegaMacroCodeMaxLength then
         colour = ErrorColour
     end
     if parsingContext.Dim and parsingContext.Dim[index] then
