@@ -28,6 +28,8 @@ local IconsShown = IconsPerRow * IconRows
 MegaMacro_IconRowHeight = 36
 MegaMacroWindowTogglingMode = false
 
+local OptionsTabIndex = 6
+
 local function GetScopeFromTabIndex(tabIndex)
 	if tabIndex == 1 then
 		return MegaMacroScopes.Global
@@ -140,12 +142,21 @@ local function FitTabsToNames()
 	end
 end
 
+local TabTextColor = { 1, 0.82, 0 }
+local SelectedTabTextColor = { 1, 1, 1 }
+local HoveredTabIconColor = { 1, 0.93, 0.55 }
+
+-- The Options icon is tinted like the text on the other tabs
+local function UpdateIconTabColors()
+	local color = PanelTemplates_GetSelectedTab(MegaMacro_Frame) == OptionsTabIndex and SelectedTabTextColor or TabTextColor
+	MegaMacro_FrameTab6.Icon:SetVertexColor(color[1], color[2], color[3])
+end
+
 local function InitializeTabs()
 	local playerName = UnitName("player")
 	MegaMacro_FrameTab2:SetText(MegaMacroCachedClass)
 	MegaMacro_FrameTab4:SetText(playerName)
 	MegaMacro_FrameTab5:SetText("Inactive")
-	MegaMacro_FrameTab6:SetText("Options")
 
 	if MegaMacroIsForever then
 		-- The class tab holds the spec macros, so the next tab moves into this one's place
@@ -640,22 +651,42 @@ end
 -- While a macro is being dragged, the other tabs light up to show it can be dropped on them
 local DropTargetWatcher = CreateFrame("Frame")
 
+local DropTargets = {}
+local TabHighlightAlpha = 0.4
+local HoveredTabHighlightAlpha = 0.8
+
+-- Every tab it can go on is lit, and the one under the mouse more so
+local function UpdateHoveredDropTarget()
+	for i=1, 5 do
+		local tab = _G["MegaMacro_FrameTab"..i]
+		local alpha = DropTargets[i] and tab:IsMouseOver() and HoveredTabHighlightAlpha or TabHighlightAlpha
+		tab.LeftHighlight:SetAlpha(alpha)
+		tab.MiddleHighlight:SetAlpha(alpha)
+		tab.RightHighlight:SetAlpha(alpha)
+	end
+end
+
 local function SetDropTargetTabsHighlighted(highlighted)
 	for i=1, 5 do
 		local tab = _G["MegaMacro_FrameTab"..i]
+		DropTargets[i] = highlighted and i ~= SelectedTabIndex
 
-		if highlighted and i ~= SelectedTabIndex then
+		if DropTargets[i] then
 			tab:LockHighlight()
 		else
 			tab:UnlockHighlight()
 		end
 	end
 
+	UpdateHoveredDropTarget()
+
 	-- Clear the highlight once the macro leaves the cursor, however that happens
 	if highlighted then
 		DropTargetWatcher:SetScript("OnUpdate", function()
 			if GetCursorInfo() ~= "macro" then
 				SetDropTargetTabsHighlighted(false)
+			else
+				UpdateHoveredDropTarget()
 			end
 		end)
 	else
@@ -877,9 +908,14 @@ function MegaMacro_OnIconUpdated(macroId, texture)
 end
 
 function MegaMacro_Window_OnLoad()
-    -- Global, Class, ClassSpec, Character, CharacterSpec
 	PanelTemplates_SetNumTabs(MegaMacro_Frame, 6)
+
+	-- Blizzard chains every tab together during setup. Options sits on its own at the right.
+	MegaMacro_FrameTab6:ClearAllPoints()
+	MegaMacro_FrameTab6:SetPoint("TOPRIGHT", MegaMacro_Frame, "TOPRIGHT", -12, -28)
+
 	PanelTemplates_SetTab(MegaMacro_Frame, 1)
+	UpdateIconTabColors()
 	MegaMacroIconEvaluator.OnIconUpdated(function(macroId, texture)
 		MegaMacro_OnIconUpdated(macroId, texture)
 	end)
@@ -916,9 +952,10 @@ function MegaMacro_FrameTab_OnClick(self)
 
 	if not HandleReceiveDrag(scope) then
 		PanelTemplates_SetTab(MegaMacro_Frame, tabIndex);
+		UpdateIconTabColors()
 		MegaMacro_ButtonScrollFrame:SetVerticalScroll(0)
 
-		if tabIndex == 6 then
+		if tabIndex == OptionsTabIndex then
 			SelectMacro(nil)
 			SelectedScope = 'config'
 			MegaMacroOptions.Show()
@@ -983,6 +1020,37 @@ end
 
 function MegaMacro_ImportButton_OnClick()
 	MegaMacroCodeDialog.ShowImport(SelectedScope)
+end
+
+local IconTabSideWidth = 14
+
+function MegaMacro_IconTab_OnLoad(tab)
+	for _, texture in ipairs(tab.TabTextures) do
+		texture:SetAlpha(0)
+	end
+
+	tab.Left:SetWidth(IconTabSideWidth)
+	tab.Right:SetWidth(IconTabSideWidth)
+
+	-- Icon buttons have a fixed hit area. Skip the template's text-based resizing.
+	tab:SetScript("OnShow", nil)
+	tab:UnregisterEvent("DISPLAY_SIZE_CHANGED")
+	tab:SetWidth(IconTabSideWidth * 2)
+end
+
+function MegaMacro_IconTab_OnEnter(tab, name)
+	if PanelTemplates_GetSelectedTab(MegaMacro_Frame) ~= tab:GetID() then
+		tab.Icon:SetVertexColor(HoveredTabIconColor[1], HoveredTabIconColor[2], HoveredTabIconColor[3])
+	end
+
+	GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+	GameTooltip:SetText(name)
+	GameTooltip:Show()
+end
+
+function MegaMacro_IconTab_OnLeave()
+	UpdateIconTabColors()
+	GameTooltip:Hide()
 end
 
 function MegaMacro_FrameTab_OnReceiveDrag(self)

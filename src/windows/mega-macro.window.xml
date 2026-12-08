@@ -348,18 +348,34 @@
 					<OnReceiveDrag>MegaMacro_FrameTab_OnReceiveDrag(self);</OnReceiveDrag>
 				</Scripts>
 			</Button>
-			<Button name="MegaMacro_FrameTab6" inherits="PanelTabButtonTemplate" text="Options" id="6">
-				<Anchors>
-					<Anchor point="LEFT" relativeTo="MegaMacro_FrameTab5" relativePoint="RIGHT" x="0" y="0"/>
-				</Anchors>
+			<Button name="MegaMacro_FrameTab6" inherits="PanelTabButtonTemplate" text="" id="6">
+				<Layers>
+					<Layer level="OVERLAY">
+						<Texture parentKey="Icon" file="Interface\AddOns\MegaMacro\media\options">
+							<Size x="18" y="18"/>
+							<Anchors>
+								<Anchor point="CENTER" x="0" y="2"/>
+							</Anchors>
+						</Texture>
+					</Layer>
+					<Layer level="HIGHLIGHT">
+						<Texture>
+							<Size x="25" y="25"/>
+							<Anchors>
+								<Anchor point="CENTER" y="2"/>
+							</Anchors>
+							<Color r="1" g="0.82" b="0.45" a="0.1"/>
+						</Texture>
+					</Layer>
+				</Layers>
 				<Scripts>
-					<OnLoad>
-						PanelTemplates_TabResize(self, 40);
-					</OnLoad>
+					<OnLoad>MegaMacro_IconTab_OnLoad(self);</OnLoad>
 					<OnClick>
 						PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON);
 						MegaMacro_FrameTab_OnClick(self);
 					</OnClick>
+					<OnEnter>MegaMacro_IconTab_OnEnter(self, "Options");</OnEnter>
+					<OnLeave>MegaMacro_IconTab_OnLeave(self);</OnLeave>
 				</Scripts>
 			</Button>
 			<EditBox name="MegaMacro_MacroSearchBox" frameStrata="HIGH" inherits="SearchBoxTemplate" letters="100">
