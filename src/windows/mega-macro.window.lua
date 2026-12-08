@@ -93,6 +93,53 @@ local function InitializeIconListPanel()
 	end
 end
 
+local FirstTabOffset = 51
+local TabRowRightMargin = 12
+-- Room between tabs, and the tab art reaches past a tab's right edge
+local TabGap = 5
+local TabArtOverhang = 8
+local NameTabCount = 5
+
+-- Short names keep their full width and long ones share what's left of the row
+local function FitTabsToNames()
+	local space = MegaMacro_Frame:GetWidth() - FirstTabOffset - TabRowRightMargin - TabArtOverhang
+	for i = NameTabCount + 1, MegaMacro_Frame.numTabs do
+		space = space - _G["MegaMacro_FrameTab" .. i]:GetWidth() - TabGap
+	end
+
+	local tabs = {}
+	local widths = {}
+	for i = 1, NameTabCount do
+		local tab = _G["MegaMacro_FrameTab" .. i]
+		if tab:IsShown() then
+			PanelTemplates_TabResize(tab)
+			table.insert(tabs, tab)
+			table.insert(widths, tab:GetWidth())
+		end
+	end
+
+	space = space - TabGap * (#tabs - 1)
+	table.sort(widths)
+	local maxWidth
+	for i, width in ipairs(widths) do
+		local share = space / (#widths - i + 1)
+		if width > share then
+			maxWidth = math.floor(share)
+			break
+		end
+		space = space - width
+	end
+
+	-- The game resizes tabs again whenever they're shown, and reads this limit when it does
+	MegaMacro_Frame.maxTabWidth = maxWidth
+
+	if maxWidth then
+		for _, tab in ipairs(tabs) do
+			PanelTemplates_TabResize(tab, nil, nil, nil, maxWidth)
+		end
+	end
+end
+
 local function InitializeTabs()
 	local playerName = UnitName("player")
 	MegaMacro_FrameTab2:SetText(MegaMacroCachedClass)
@@ -112,6 +159,8 @@ local function InitializeTabs()
 		MegaMacro_FrameTab3:SetText(MegaMacroCachedSpecialization)
 		MegaMacro_FrameTab3:Enable()
 	end
+
+	FitTabsToNames()
 end
 
 -- Shows and hides macro slot buttons based on the number of slots available in the scope
